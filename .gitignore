@@ -1,0 +1,19 @@
+# Editor / Vim undo & swap files
+*.un~
+*.swp
+*.swo
+*~
+
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+
+# MATLAB
+*.asv
+*.autosave
+
+# OS clutter
+Thumbs.db
+Desktop.ini
+.DS_Store
