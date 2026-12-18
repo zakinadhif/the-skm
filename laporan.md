@@ -20,12 +20,12 @@ lang: id
 | | |
 |---|---|
 | **Mata Kuliah** | Sistem Kendali dan Mekanika (ACK3AAB3) |
-| **Kelas** | [TK-4X-XX] |
-| **Kelompok** | [Isi Nomor Kelompok] |
+| **Kelas** | TK-48-02 |
+| **Kelompok** | 1 |
 | **Judul Tugas Besar** | Perancangan dan Implementasi Kendali Kecepatan PID Digital pada Motor DC Gearbox TT (Mobile Robot 4WD) |
 | **Objek Kendali** | Kendali Kecepatan Motor DC (Motor DC Gearbox TT 1:48) |
 | **Realisasi PID** | Digital (Mikrokontroler Arduino Uno R3) |
-| **Dosen Pengampu** | [Nama Dosen Pengampu] |
+| **Dosen Pengampu** | Erwin Susanto, S.T., M.T., Ph.D. |
 
 [TOC]
 
@@ -37,11 +37,9 @@ lang: id
 
 | No | Nama Mahasiswa & NIM | Peran & Tanggung Jawab Spesifik |
 |---|---|---|
-| 1 | [Nama Anggota 1] - [NIM] | *Hardware* & *Wiring* (perakitan sirkuit motor DC TT, *driver* L293D *shield*, sensor *optocoupler* LM393, catu daya 2S 18650, & Arduino Uno) |
-| 2 | [Nama Anggota 2] - [NIM] | *Firmware* & Algoritma PID (pemrograman C++/Arduino PID diskrit, pengukuran kecepatan *encoder*, PWM, & *anti-windup*) |
-| 3 | [Nama Anggota 3] - [NIM] | Pengujian & Data *Logging* (eksperimen *open-loop*, 3 variasi *tuning* PID, *repeatability* $N \ge 5$, & uji gangguan) |
-| 4 | [Nama Anggota 4] - [NIM] | Pemodelan & Analisis Data (fungsi transfer *plant*, parameter respons transien, simulasi MATLAB, & *trade-off* desain) |
-| 5 | [Nama Anggota 5] - [NIM] *(opsional)* | Dokumentasi & Integrasi (video demo, repositori GitHub, & *editing* laporan) |
+| 1 | Muhammad Nadhif Auliya Zaki - 101032400002 | *Hardware* & *Wiring* (perakitan sirkuit motor DC TT, *driver* L293D *shield*, sensor *optocoupler* LM393, catu daya 2S 18650, & Arduino Uno) *Firmware* & Algoritma PID (pemrograman C++/Arduino PID diskrit, pengukuran kecepatan *encoder*, PWM, & *anti-windup*) |
+| 2 | Achmad Fachry Romadoni - 101032400032 | Pemodelan & Analisis Data (fungsi transfer *plant*, parameter respons transien, simulasi MATLAB, & *trade-off* desain) |
+| 3 | Miftahul Jannah - 101032400063 | Pengujian & Data *Logging* (eksperimen *open-loop*, 3 variasi *tuning* PID, *repeatability* $N \ge 5$, & uji gangguan) |
 
 ---
 
@@ -84,7 +82,6 @@ Untuk pengujian standar sistem kendali kecepatan, ditetapkan *setpoint* nominal 
 Sistem kendali kecepatan motor DC TT dirancang menggunakan arsitektur umpan balik negatif (*negative feedback closed-loop*) sebagaimana ditunjukkan pada **Gambar 2.1**.
 
 ![Diagram blok closed-loop sistem kendali kecepatan motor DC TT](simulasi/output/gambar_2_1_diagram_blok.png)
-*(Catatan: Apabila dokumen diunggah ke HackMD, pastikan berkas gambar `simulasi/output/gambar_2_1_diagram_blok.png` turut diunggah atau ditautkan ulang.)*
 
 **Gambar 2.1** Diagram blok *closed-loop* sistem kendali kecepatan motor DC *gearbox* TT.
 
@@ -411,7 +408,7 @@ Tabel berikut menyajikan hasil terukur langsung dari eksekusi skrip simulasi MAT
 
 | Tanggal | *Tool* AI | *Prompt* / Instruksi Penggunaan | Bagian Disunting | Verifikasi |
 |---|---|---|---|---|
-| [Tgl] | [**Contoh:** ChatGPT / Gemini] | [**Contoh:** Tolong perbaiki tata bahasa pada paragraf latar belakang...] | [**Contoh:** Subbab 1.1 Latar Belakang] | [**Contoh:** Diperiksa & valid] |
+| 17/12/2026 | Gemini | Bisa kamu bantu aku menyelesaikan tubes ini? | Ideasi | Sejalan dengan studi kasus yang diambil |
 | [Tgl] | [**Contoh:** Claude / DeepSeek] | [**Contoh:** *Check grammar and flow for section 4.2...*] | [**Contoh:** Subbab 4.2 Analisis Kritis] | [**Contoh:** Sesuai fakta] |
 
 > **Catatan:** Lampirkan juga tangkapan layar hasil eksekusi *prompt* AI di setiap baris pada tabel.
