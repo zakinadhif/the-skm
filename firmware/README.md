@@ -80,3 +80,34 @@ Jalankan perekaman berdurasi 8 detik (`PID 120`), biarkan stabil hingga $t \appr
 python z:\tubes-skm\tahap2\analisis_hardware_tahap2.py --record COM3 --cmd "PID 120" --duration 8 --out z:\tubes-skm\tahap2\data\gangguan.csv
 python z:\tubes-skm\tahap2\analisis_hardware_tahap2.py --disturbance z:\tubes-skm\tahap2\data\gangguan.csv --t-dist 3.0 --plot z:\tubes-skm\tahap2\data\gambar_3_7_gangguan.png
 ```
+
+---
+
+## 3. Debugging & Pengujian via Bluetooth (HC-05 / HC-06)
+
+*Firmware* kini mendukung antarmuka Bluetooth paralel menggunakan **`SoftwareSerial`** sesuai pemetaan pin pada `v0.2 autocar.cpp`:
+- **Pin Arduino `A1` (RX)** ← **TX** modul Bluetooth
+- **Pin Arduino `A0` (TX)** → **RX** modul Bluetooth
+- **Baud rate Bluetooth**: **`9600`**
+- **Pemisah perintah (*line ending*)**: mendukung *Newline* (`\n` / `\r`) maupun titik koma (`;`) seperti pada `v0.2 autocar.cpp`.
+
+Perintah tambahan yang tersedia melalui USB maupun Bluetooth:
+- **`DBG`** — Menampilkan snapshot diagnostik lengkap berawalan `# DBG` (mode aktif, pulsa/periode/usia pulsa *encoder* meski dalam kondisi `IDLE`, RPM mentah/terfilter, *setpoint*, output tegangan/PWM, nilai integral, *gain* PID, serta status dan jumlah *frame* Bluetooth yang terbuang `bt_drop`).
+- **`BT <0|1> [ms]`** — Mengaktifkan (`1`) atau mematikan (`0`) *mirroring* balasan dan *stream* CSV Bluetooth, serta mengatur interval pengiriman CSV Bluetooth (dalam milidetik, *rentang* `60–5000 ms`, *default* `100 ms` / **10 Hz**).
+  - Gunakan **`BT 0`** saat merekam data presisi tinggi hanya melalui USB agar `SoftwareSerial` tidak mengganggu waktu *loop* PID 20 ms.
+  - Gunakan **`BT 1 200`** untuk memperlambat *stream* Bluetooth ke 5 Hz jika koneksi radio padat.
+
+### Perekaman Data via Port COM Bluetooth (Classic SPP)
+```powershell
+python z:\tubes-skm\tahap2\analisis_hardware_tahap2.py --record COMx --baud 9600 --cmd "PID 120" --duration 4 --out z:\tubes-skm\tahap2\data\bt_run.csv
+```
+*(Ganti `COMx` dengan port serial Bluetooth yang terdeteksi oleh `--list-ports`.)*
+
+### Perekaman Data via Bluetooth Low Energy (BLE)
+Jika modul Bluetooth terdeteksi sebagai **BLE** (mis. klon `HC-05` BLE, `HM-10`, atau `JDY-31` yang tidak membuat port `COM`), pastikan aplikasi terminal HP **sudah terputus (*disconnected*)**, lalu pindai dan rekam dengan `bleak`:
+```powershell
+python z:\tubes-skm\tahap2\analisis_hardware_tahap2.py --list-ble
+python z:\tubes-skm\tahap2\analisis_hardware_tahap2.py --record-ble "HC-05" --cmd "PID 120" --duration 4 --out z:\tubes-skm\tahap2\data\ble_run.csv
+```
+
+> **Catatan `SoftwareSerial` (Half-Duplex):** Pada Arduino Uno (AVR), `SoftwareSerial` bekerja secara *half-duplex* sehingga byte masuk dapat bertabrakan ketika Arduino sedang mengirim *stream* CSV via Bluetooth. Jika perintah `STOP` tidak langsung direspons saat *stream* BT aktif, kirim ulang perintah `STOP` (atau kecilkan laju *stream* dengan `BT 1 200`).

@@ -198,7 +198,7 @@ Perangkat keras yang dirakit pada *chassis* *mobile robot* 4WD dirinci pada tabe
 |---|---|---|
 | Motor listrik | 4× Motor DC *Gearbox* Kuning (TT Motor) + Roda Karet $66.10\text{ mm}$ | Tegangan kerja $3\text{–}6\text{ V}$ DC, rasio *gearbox* standar 1:48, kecepatan tanpa beban $\approx 200\text{ RPM}$ @ $6\text{ V}$ |
 | *Driver* motor | L293D Motor Driver Shield (v1, dual L293D + 74HC595, pustaka `AFMotor`) | 4 kanal H-Bridge (`M1–M4`), arus kontinu $0.6\text{ A}/\text{kanal}$ (puncak $1.2\text{ A}$), jatuh tegangan Darlington $\approx 1.4\text{ V}$ [3] |
-| Catu daya | *Holder* 2× Baterai Li-Ion 18650 (konfigurasi 2S) | Tegangan nominal $7.4\text{ V}$ (penuh $8.4\text{ V}$); tegangan efektif ke motor $\approx 6.0\text{ V}$ setelah rugi L293D |
+| Catu daya | 2× *Holder* Baterai Li-Ion 18650 (konfigurasi 2S terpisah) | 1 paket 2S ($7.4\text{ V}$ nominal, $8.4\text{ V}$ penuh) khusus rel daya motor L293D (`EXT_PWR`, tegangan efektif $\approx 6.0\text{ V}$ setelah rugi L293D) dan 1 paket 2S terpisah khusus rel logika Arduino Uno (`VIN`/DC *jack*); *jumper* `PWR` *shield* dilepas dengan *common* `GND` untuk mencegah *brown-out reset* |
 | Sensor *feedback* | Sensor Kecepatan Optocoupler LM393 (`MH-Sensor-Series`) + Cakram *Encoder* | Deteksi celah inframerah digital (`DO` TTL 5 V) pada pin interupsi eksternal `D2` (`RISING`), cakram *encoder* 20 slot/putaran pada poros motor |
 | Mikrokontroler *(PID digital)* | Arduino Uno R3 (ATmega328P) | *Clock* $16\text{ MHz}$, tegangan logika $5\text{ V}$, resolusi PWM 8-bit (`0–255`), pin interupsi eksternal `D2` untuk *encoder* (`A0–A5` & periferal tambahan terpasang) [4] |
 
