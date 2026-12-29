@@ -120,8 +120,8 @@ def record_serial_csv(
     rows: list[list[str]] = []
 
     with serial.Serial(port, baudrate=baud, timeout=0.2) as ser:
-        # Arduino Uno auto-reset saat DTR aktif; tunggu bootloader selesai
-        time.sleep(2.0)
+        # Arduino Uno auto-reset saat DTR aktif; tunggu bootloader & banner startup BT selesai
+        time.sleep(2.8)
         ser.reset_input_buffer()
 
         if cmd:
@@ -130,7 +130,7 @@ def record_serial_csv(
                 if subcmd:
                     ser.write((subcmd + "\n").encode("ascii"))
                     ser.flush()
-                    time.sleep(0.05)
+                    time.sleep(0.25 if subcmd.upper().startswith("BT") else 0.12)
 
         t_start = time.monotonic()
         while (time.monotonic() - t_start) < duration:
@@ -167,7 +167,7 @@ def record_linearity_serial(
     rows: list[list[str]] = []
 
     with serial.Serial(port, baudrate=baud, timeout=0.2) as ser:
-        time.sleep(2.0)
+        time.sleep(2.8)
         ser.reset_input_buffer()
         try:
             init_cmds: list[str] = []
@@ -180,7 +180,7 @@ def record_linearity_serial(
             for subcmd in init_cmds:
                 ser.write((subcmd + "\n").encode("ascii"))
                 ser.flush()
-                time.sleep(0.08)
+                time.sleep(0.25 if subcmd.upper().startswith("BT") else 0.12)
 
             t_start = time.monotonic()
             while (time.monotonic() - t_start) < timeout:
@@ -564,8 +564,9 @@ def compute_transient_metrics(
     y_rpm: np.ndarray,
     setpoint_rpm: float | None = None,
     tol: float = 0.02,
+    dwell_s: float = 0.50,
 ) -> dict:
-    """Menghitung Td, Tr, Tp, Ts (pita +-tol terhadap y_ss), Mp, dan e_ss."""
+    """Menghitung Td, Tr, Tp, Ts (pita +-tol terhadap y_ss, dwell kontinu >= dwell_s), Mp, dan e_ss."""
     if len(t_s) < 5:
         raise ValueError("Data terlalu sedikit untuk analisis transien.")
 
@@ -590,13 +591,32 @@ def compute_transient_metrics(
 
     band_low = (1.0 - tol) * y_ss
     band_high = (1.0 + tol) * y_ss
-    outside = np.where((y_rpm < band_low) | (y_rpm > band_high))[0]
-    if len(outside) == 0:
-        ts = 0.0
-    elif outside[-1] + 1 < len(t_s):
-        ts = float(t_s[outside[-1] + 1])
-    else:
+    inside = (y_rpm >= band_low) & (y_rpm <= band_high)
+    if dwell_s > 0.0 and (t_s[-1] - t_s[0]) >= dwell_s:
         ts = float(t_s[-1])
+        i = 0
+        n = len(t_s)
+        while i < n:
+            if inside[i]:
+                j = i
+                while j < n and inside[j]:
+                    if (t_s[j] - t_s[i]) >= dwell_s:
+                        ts = float(t_s[i])
+                        break
+                    j += 1
+                if ts < float(t_s[-1]):
+                    break
+                i = j + 1
+            else:
+                i += 1
+    else:
+        outside = np.where(~inside)[0]
+        if len(outside) == 0:
+            ts = 0.0
+        elif outside[-1] + 1 < len(t_s):
+            ts = float(t_s[outside[-1] + 1])
+        else:
+            ts = float(t_s[-1])
 
     e_ss = abs(setpoint_rpm - y_ss) / setpoint_rpm * 100.0 if (setpoint_rpm and setpoint_rpm > 0) else 0.0
 
