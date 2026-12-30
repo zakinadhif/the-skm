@@ -1,17 +1,8 @@
 ---
-title: 'Laporan Tugas Besar SKM 45 Kelompok [Nomor]'
+title: 'Laporan Tugas Besar SKM TK-48-02 Kelompok 1'
 tags: [SKM, Tugas Besar, Laporan]
 lang: id
 ---
-
-:::info
-**Cara memakai template ini**
-1. Duplikat catatan ini ke akun HackMD kelompok, lalu ganti seluruh teks dalam `[kurung siku]`.
-2. **Laporan Tahap 1** (Minggu ke-13): isi Identitas, Pembagian Peran, **Bab 1**, dan **Bab 2**.
-3. **Laporan Akhir** (Minggu ke-16): lengkapi **Bab 1 s.d. Bab 5**, Daftar Pustaka, dan Lampiran.
-4. Kotak *Petunjuk Pengisian* boleh dihapus setelah bagian terkait selesai diisi.
-5. Isian bertanda **Contoh** hanya ilustrasi. Ganti dengan data dan alasan kelompok sendiri. **DILARANG KERAS** membuat data fiktif atau merekayasa grafik hasil pengujian.
-:::
 
 # LAPORAN PROYEK TUGAS BESAR SISTEM KENDALI DAN MEKANIKA
 
@@ -253,103 +244,160 @@ Tabel berikut menyajikan hasil terukur langsung dari eksekusi skrip simulasi MAT
 
 ### 3.1 Realisasi Sistem
 
-:::info
-**Petunjuk Pengisian:** Sajikan skema rangkaian/*wiring* dan foto alat yang telah dirakit. Untuk PID digital, sertakan diagram alir program.
-:::
+Sistem kendali kecepatan PID digital telah direalisasikan pada wahana *mobile robot* 4WD menggunakan mikrokontroler Arduino Uno R3 (ATmega328P) yang dipasangkan secara bertumpuk (*stacked*) dengan L293D Motor Driver Shield v1 untuk menggerakkan keempat motor DC *gearbox* TT 1:48 (`M1–M4`) beroda karet $\varnothing 66.10\text{ mm}$. Umpan balik kecepatan diperoleh dari modul *optocoupler* inframerah LM393 dan cakram *encoder* optik 20-slot yang terpasang pada poros roda serta dihubungkan ke pin interupsi eksternal `D2` (`RISING`).
 
-> *[Sisipkan gambar: Skema rangkaian]*
+Untuk menjamin kestabilan catu daya saat keempat motor menerima lonjakan arus awal (*inrush current*), rel daya sistem dipisahkan menjadi **dua paket baterai 2S Li-Ion 18650 (2×3.7 V) terisolasi** dengan *jumper* `PWR` pada *shield* L293D dilepas serta jalur *common ground* (`GND`) tetap terhubung melalui *header* tumpuk:
+- **Baterai 2S #1 (Rel Daya Aktuator):** terhubung khusus ke terminal `EXT_PWR+` / `EXT_PWR−` pada L293D untuk menyuplai tegangan motor ($7.4\text{ V}$ nominal, $8.4\text{ V}$ penuh; tegangan efektif motor $\approx 6.0\text{ V}$ setelah rugi tegangan Darlington L293D $\approx 1.4\text{ V}$).
+- **Baterai 2S #2 (Rel Daya Logika):** terhubung terpisah ke `VIN`/DC *jack* Arduino Uno R3 guna mengisolasi logika mikrokontroler, sensor LM393, dan modul komunikasi nirkabel dari *voltage sag* motor.
 
-**Gambar 3.1** Skema rangkaian/*wiring* sistem.
+Skema pengkabelan lengkap beserta pemetaan pin ditunjukkan pada **Gambar 3.1**, sedangkan alur eksekusi *firmware* `pid_motor_tt.ino` disajikan pada **Gambar 3.3**. Algoritma kendali berjalan pada periode pencuplikan tetap $T_a = 20\text{ ms}$ ($50\text{ Hz}$) menggunakan pengukuran selang waktu antar-pulsa (*pulse-period timing* via `micros()`), tapis *Exponential Moving Average* (EMA, $\alpha = 0.35$), suku derivatif berbasis pengukuran (*derivative-on-measurement*) untuk mencegah *derivative kick*, serta pembatas *anti-windup clamping* pada rentang tegangan aktuator $[0,\ 6.0]\text{ V}$. Pengujian karakterisasi utama (*testbench* terangkat / *unloaded* pada *setpoint* $120\text{ RPM}$) direkam melalui antarmuka **USB Serial 115200 baud** pada laju penuh $50\text{ Hz}$ (baterai logika dimatikan saat USB terhubung), sedangkan validasi gerak di lantai (*loaded* pada *setpoint* $90\text{ RPM}$) direkam secara nirkabel melalui modul **BLE HC-05 (`SoftwareSerial` A1/A0, 9600 baud, interval `BT 1 80` / $12.5\text{ Hz}$)** dengan *common* `GND` dan kedua baterai aktif.
 
-> *[Sisipkan gambar: Foto realisasi alat]*
+![Skema rangkaian dan wiring sistem kendali kecepatan PID](tahap2/plots/gambar_3_1_skema_wiring.png)
+
+**Gambar 3.1** Skema rangkaian/*wiring* sistem kendali kecepatan PID motor DC TT (4WD) dengan rel daya ganda 2× 2S 18650 terpisah.
+
+> *[Sisipkan gambar: Foto realisasi alat fisik mobile robot 4WD dengan rel daya ganda 2× 2S 18650]*
 
 **Gambar 3.2** Foto realisasi alat.
 
-> *[Sisipkan gambar: Diagram alir program PID digital]*
+![Diagram alir program PID digital Arduino Uno](tahap2/plots/gambar_3_3_flowchart_pid.png)
 
-**Gambar 3.3** Diagram alir program PID digital.
+**Gambar 3.3** Diagram alir program PID digital pada Arduino Uno ($T_a = 20\text{ ms}$).
 
 ### 3.2 Karakteristik Open-Loop (Linearitas Plant)
 
-:::info
-**Petunjuk Pengisian:** Sajikan tabel dan grafik hubungan antara nilai masukan PWM (tanpa kendali PID) terhadap keluaran nyata (RPM) untuk membuktikan batas linearitas sistem. Sertakan juga grafik *step response open-loop* sebagai pembanding respons sebelum dikontrol.
-:::
+Pengujian karakteristik statis *open-loop* dilakukan menggunakan perintah `LIN` melalui USB Serial ($50\text{ Hz}$) pada lima tingkat *duty cycle* PWM tanpa kendali PID dengan kondisi wahana terangkat (*unloaded*). Hasil rata-rata kecepatan tunak tiap tingkat dirangkum pada tabel berikut (bersumber langsung dari data eksperimen `linearitas.csv`):
 
-| *Duty Cycle* / PWM | Sinyal Tegangan (V) | *Output* Terukur (RPM) | Catatan Pengamatan |
-|---|---|---|---|
-| 10 % | [Isi] | [Isi] | [Isi, mis. *deadzone* / linear / saturasi] |
-| 25 % | [Isi] | [Isi] | [Isi] |
-| 50 % | [Isi] | [Isi] | [Isi] |
-| 75 % | [Isi] | [Isi] | [Isi] |
-| 100 % | [Isi] | [Isi] | [Isi] |
+| *Duty Cycle* / PWM | Sinyal Tegangan Est. (V) | *Output* Terukur (RPM) | Catatan Pengamatan |
+|---|---:|---:|---|
+| 10 % (`PWM 26`) | 0.61 | 0.00 | *Deadzone* (torsi belum mengatasi gesekan statis *gearbox*) |
+| 25 % (`PWM 64`) | 1.51 | 0.00 | *Deadzone* (motor belum mulai berputar) |
+| 50 % (`PWM 128`) | 3.01 | 154.05 | Zona kerja aktif (linear) |
+| 75 % (`PWM 191`) | 4.49 | 179.82 | Zona kerja aktif (linear) |
+| 100 % (`PWM 255`) | 6.00 | 193.87 | Zona kerja aktif / batas tegangan efektif $6.0\text{ V}$ |
 
-> *[Sisipkan gambar: Grafik PWM vs output]*
+Pada rentang aktif ($50\text{–}100\%$ PWM), hubungan antara estimasi tegangan efektif jangkar $V_{\text{eff}}$ dan kecepatan putar mengikuti regresi linear:
 
-**Gambar 3.4** Grafik hubungan *duty cycle* PWM terhadap keluaran terukur.
+$$
+\text{RPM} = 13.30\,V_{\text{eff}} + 116.04 \qquad (R^2 = 0.9700)
+$$
 
-> *[Sisipkan gambar: Grafik step response open-loop]*
+Rasio *gain* statis penuh (*full-scale*) pada $V_{\text{eff}} = 6.00\text{ V}$ adalah $K_{\max} = 193.87 / 6.00 = 32.31\text{ RPM/V}$, hanya berbeda $3.1\%$ dari estimasi awal *datasheet* pada Bab 2 ($33.33\text{ RPM/V}$). Meskipun demikian, terlihat jelas adanya zona mati (*deadzone*) mekanik hingga sekitar $25\%$ PWM ($\le 1.51\text{ V}$) serta kemiringan lokal yang lebih curam saat memasuki zona aktif.
 
-**Gambar 3.5** Grafik *step response open-loop* (tanpa PID).
+![Grafik karakteristik open-loop PWM vs kecepatan putar](tahap2/plots/gambar_3_4_linearitas.png)
+
+**Gambar 3.4** Grafik hubungan *duty cycle* PWM terhadap keluaran kecepatan putar terukur (RPM).
+
+Sebagai pembanding respons dinamis sebelum kendali *closed-loop*, dilakukan pengujian *step response open-loop* (`open_loop_120.csv`, 231 sampel @ $50\text{ Hz}$) pada **`PWM 96`** ($u = 2.259\text{ V}$). Sistem naik mengikuti kurva orde-1 dengan *delay time* $T_d = 0.220\text{ s}$, *rise time* $T_r = 0.240\text{ s}$, dan mencapai kecepatan tunak $y_{ss} = 117.56\text{ RPM}$ (mendekati *setpoint* nominal $120\text{ RPM}$).
+
+![Grafik step response open-loop tanpa PID](tahap2/plots/gambar_3_5_open_loop.png)
+
+**Gambar 3.5** Grafik *step response open-loop* (tanpa PID) pada `PWM 96` ($u = 2.259\text{ V}$).
 
 ### 3.3 Analisis Perbandingan Step Response (3 Variasi Tuning)
 
-:::info
-**Petunjuk Pengisian:** Jelaskan metode *tuning* yang digunakan, lalu ambil data grafik *step response* untuk minimal 3 variasi *gain* PID (misal: Hanya P, PID Osilasi, dan PID Optimal). Ukur seluruh parameter transien dari grafik. Pastikan setiap grafik memiliki judul, label sumbu, satuan, dan skala yang jelas.
-:::
-
 #### 3.3.1 Metode Tuning
 
-[Jelaskan metode *tuning* (*continuous cycle*, *reaction curve*, atau lainnya), parameter yang diperoleh dari pengujian (**contoh:** $K_u$ dan $P_u$, atau $L$ dan $T$), serta perhitungan nilai $K_p$, $K_i$, $K_d$.]
+Identifikasi model *plant* aktual dilakukan dengan metode **kurva reaksi *First-Order Plus Dead Time* (FOPDT)** dua titik Smith langsung dari data *step response open-loop* `open_loop_120.csv` (`PWM 96`, $u = 2.259\text{ V}$, $y_{ss} = 117.56\text{ RPM}$):
+
+- *Gain* statis efektif di sekitar titik kerja $120\text{ RPM}$:
+  $$
+  K_{\text{eff}} = \frac{y_{ss}}{u} = \frac{117.56\text{ RPM}}{2.259\text{ V}} = 52.04\ \frac{\text{RPM}}{\text{V}}
+  $$
+- Titik waktu $28.3\%$ dan $63.2\%$ dari nilai tunak masing-masing terukur pada $t_{28.3\%} = 0.180\text{ s}$ dan $t_{63.2\%} = 0.240\text{ s}$, sehingga diperoleh konstanta waktu $T$ dan waktu tunda efektif $L$:
+  $$
+  T = 1.5\,(t_{63.2\%} - t_{28.3\%}) = 1.5\,(0.240 - 0.180) = 0.090\text{ s}
+  $$
+  $$
+  L = t_{63.2\%} - T = 0.240 - 0.090 = 0.150\text{ s}
+  $$
+
+Model FOPDT terkalibrasi di sekitar titik kerja $120\text{ RPM}$ adalah:
+
+$$
+G_{\text{aktual}}(s) = \frac{52.04}{0.090\,s + 1}\,e^{-0.150\,s} \quad \left[\frac{\text{RPM}}{\text{V}}\right]
+$$
+
+Berdasarkan aturan **Ziegler–Nichols (*Reaction Curve*)**, diperoleh titik awal konservatif:
+
+$$
+K_{p,\text{ZN}} = \frac{1.2\,T}{K_{\text{eff}}\,L} = 0.0138, \quad T_{i,\text{ZN}} = 2L = 0.300\text{ s}\ (K_{i,\text{ZN}} = 0.0461), \quad T_{d,\text{ZN}} = 0.5L = 0.075\text{ s}\ (K_{d,\text{ZN}} = 0.00104)
+$$
+
+Saat diuji pada perangkat keras, nilai awal simulasi Bab 2 ($K_p = 0.08,\ K_i = 0.65,\ K_d = 0.001$) terbukti terlalu agresif karena $K_{\text{eff}}$ aktual lebih besar ($52.04$ vs $33.33\text{ RPM/V}$) dan terdapat *dead-time* $L = 0.150\text{ s}$, menghasilkan *overshoot* $M_p = 13.20\%$ dan riak di sekitar $120\text{ RPM}$. Sebaliknya, batas bawah Ziegler–Nichols terlalu lambat untuk menembus *deadzone* gesekan statis. Melalui *fine-tuning* terstruktur di antara kedua batas tersebut (4 kandidat eksperimen pada `COM8`), diperoleh kombinasi optimal **$K_p = 0.035,\ K_i = 0.28,\ K_d = 0.001$**.
+
+> **Catatan Kriteria Pengukuran $T_s$:** Pada sinyal perangkat keras riil dengan *encoder* optik 20-slot, *settling time* $T_s$ diukur sebagai waktu pertama saat respons memasuki pita kestabilan ketat $\pm 2\%$ terhadap $y_{ss}$ dan **bertahan secara kontinu minimal $0.50\text{ s}$** (*dwell* 1 putaran penuh poros pada $120\text{ RPM} = 25$ sampel $50\text{ Hz}$ beruntun) guna menghindari bias pembacaan semu akibat riak eksentrisitas celah cakram *encoder*.
 
 #### 3.3.2 Hasil Perbandingan
 
-| Parameter | *Open-Loop* (tanpa PID) | Variasi 1 (Hanya P) | Variasi 2 (PID Osilasi) | Variasi 3 (PID Optimal) |
-|---|---|---|---|---|
-| $K_p$ | — | [Isi] | [Isi] | [Isi] |
-| $K_i$ | — | [Isi] | [Isi] | [Isi] |
-| $K_d$ | — | [Isi] | [Isi] | [Isi] |
-| *Delay Time* ($T_d$) | [Isi] detik | [Isi] detik | [Isi] detik | [Isi] detik |
-| *Rise Time* ($T_r$) | [Isi] detik | [Isi] detik | [Isi] detik | [Isi] detik |
-| *Peak Time* ($T_p$) | [Isi] detik | [Isi] detik | [Isi] detik | [Isi] detik |
-| *Settling Time* ($T_s$) | [Isi] detik | [Isi] detik | [Isi] detik | [Isi] detik |
-| *Maximum Overshoot* ($M_p$) | [Isi] % | [Isi] % | [Isi] % | [Isi] % |
-| *Steady-State Error* ($e_{ss}$) | [Isi] % | [Isi] % | [Isi] % | [Isi] % |
+Seluruh pengujian perbandingan direkam pada *setpoint* $R = 120\text{ RPM}$ (wahana terangkat, USB Serial $50\text{ Hz}$, 231 sampel per skenario) dengan hasil terukur langsung sebagai berikut:
 
-> *[Sisipkan gambar: Grafik step response variasi tuning]*
+| Parameter | *Open-Loop* (`PWM 96`) | Variasi 1 (Hanya P) | Variasi 2 (PI Osilasi) | Variasi 3 (PID Optimal) |
+|---|---:|---:|---:|---:|
+| $K_p$ | — | 0.05 | 0.01 | 0.035 |
+| $K_i$ | — | 0.00 | 1.50 | 0.28 |
+| $K_d$ | — | 0.000 | 0.000 | 0.001 |
+| *Delay Time* ($T_d$) | 0.220 detik | 0.140 detik | 0.120 detik | 0.140 detik |
+| *Rise Time* ($T_r$) | 0.240 detik | 0.040 detik | 0.080 detik | 0.060 detik |
+| *Peak Time* ($T_p$) | 4.340 detik | 0.200 detik | 4.480 detik | 0.280 detik |
+| *Settling Time* ($T_s$) | 2.140 detik | 2.400 detik* | 4.620 detik** | **0.660 detik** |
+| *Maximum Overshoot* ($M_p$) | 2.36 % | 44.25 % | 36.88 % | **7.50 %** |
+| *Steady-State Error* ($e_{ss}$) | 0.00 %*** | 27.12 % | 1.71 % | **0.02 %** |
 
-**Gambar 3.6** Grafik *step response* hasil *tuning* pada *hardware* untuk setiap variasi.
+*\*Pada Variasi 1 (P murni), $T_s$ diukur terhadap nilai tunak aktualnya sendiri ($y_{ss} = 87.45\text{ RPM}$); sistem tidak pernah mencapai pita $\pm 2\%$ terhadap setpoint $120\text{ RPM}$ karena $e_{ss} = 27.12\%$.*
+*\*\*Pada Variasi 2 (PI Osilasi), sistem mengalami osilasi kontinu (*limit cycle*) pada rentang $72\text{–}165\text{ RPM}$ dan tidak pernah tunak hingga akhir rekaman ($4.620\text{ s}$).*
+*\*\*\*Pada Open-Loop, $e_{ss} = 0.00\%$ dihitung terhadap $y_{ss} = 117.56\text{ RPM}$; terhadap target $120\text{ RPM}$ masih terdapat selisih sebesar $2.03\%$.*
+
+![Grafik perbandingan step response hasil tuning PID pada hardware](tahap2/plots/gambar_3_6_perbandingan_pid.png)
+
+**Gambar 3.6** Grafik *step response* (atas) dan tegangan aktuator $u(t)$ (bawah) hasil *tuning* pada *hardware* untuk *open-loop* dan 3 variasi kendali.
 
 ### 3.4 Uji Konsistensi (Repeatability Test $N \ge 5$)
 
-:::info
-**Petunjuk Pengisian:** Lakukan pengujian *step response* menggunakan parameter PID Optimal sebanyak minimal 5 kali repetisi ($N \ge 5$). Tambahkan baris bila $N > 5$. Hitung rata-rata ($\mu$) dan standar deviasi ($\sigma$), lalu tuliskan rumus yang digunakan.
-:::
+Uji konsistensi dilakukan menggunakan parameter **PID Optimal ($K_p = 0.035,\ K_i = 0.28,\ K_d = 0.001$)** sebanyak $N = 5$ repetisi independen dari kondisi roda berhenti penuh (`rep1.csv` s.d. `rep5.csv`, 231 sampel @ $50\text{ Hz}$ per pengujian):
 
 | Pengujian Ke- | *Settling Time* ($T_s$) [s] | *Overshoot* ($M_p$) [%] | *Steady-State Error* ($e_{ss}$) [%] |
-|---|---|---|---|
-| Pengujian 1 | [Isi] | [Isi] | [Isi] |
-| Pengujian 2 | [Isi] | [Isi] | [Isi] |
-| Pengujian 3 | [Isi] | [Isi] | [Isi] |
-| Pengujian 4 | [Isi] | [Isi] | [Isi] |
-| Pengujian 5 | [Isi] | [Isi] | [Isi] |
-| **Rata-rata ($\mu$)** | [Hitung] | [Hitung] | [Hitung] |
-| **Standar Deviasi ($\sigma$)** | [Hitung] | [Hitung] | [Hitung] |
+|---|---:|---:|---:|
+| Pengujian 1 (`rep1.csv`) | 0.640 | 4.61 | 0.11 |
+| Pengujian 2 (`rep2.csv`) | 0.620 | 9.90 | 0.17 |
+| Pengujian 3 (`rep3.csv`) | 1.480 | 9.49 | 0.27 |
+| Pengujian 4 (`rep4.csv`) | 0.640 | 12.66 | 0.00 |
+| Pengujian 5 (`rep5.csv`) | 0.540 | 7.72 | 0.09 |
+| **Rata-rata ($\mu$)** | **0.784** | **8.87** | **0.13** |
+| **Standar Deviasi ($\sigma$)** | **0.391** | **2.97** | **0.10** |
 
-[Tuliskan rumus $\mu$ dan $\sigma$ yang digunakan.]
+Perhitungan nilai rata-rata sampel ($\mu$) dan standar deviasi sampel ($\sigma$ dengan faktor koreksi Bessel $N - 1$) menggunakan rumus:
+
+$$
+\mu = \frac{1}{N} \sum_{i=1}^{N} x_i, \qquad \sigma = \sqrt{\frac{1}{N - 1} \sum_{i=1}^{N} (x_i - \mu)^2} \qquad (N = 5)
+$$
 
 ### 3.5 Uji Ketahanan Gangguan (Disturbance Rejection)
 
-:::info
-**Petunjuk Pengisian:** Berikan gangguan mekanik/beban mendadak saat sistem dalam kondisi *steady-state*. Catat grafik penurunan performa dan hitung waktu pemulihannya (*Recovery Time*), yaitu waktu sejak gangguan diberikan hingga sistem kembali mencapai *setpoint* (di dalam pita toleransi yang dipilih pada Subbab 1.3).
-:::
+#### 3.5.1 Uji Beban Gesekan Berkelanjutan pada *Testbench* ($120\text{ RPM}$)
 
-- **Jenis Gangguan Mekanik:** [**Contoh:** menahan poros motor secara manual selama 2 detik / memberi beban tambahan]
-- **Waktu Pemulihan (*Recovery Time*):** [Isi] detik
-- **Penyimpangan Maksimum Sinyal:** [Isi] % dari *setpoint*
+Pengujian utama dilakukan pada `gangguan_120.csv` (406 sampel @ $50\text{ Hz}$, USB Serial) dengan memberikan gangguan beban gesekan mekanik konstan (*step-load friction*) pada tapak ban roda *encoder* saat kecepatan telah tunak di $120.22\text{ RPM}$ ($u \approx 2.30\text{ V}$, `PWM 98`):
 
-> *[Sisipkan gambar: Grafik uji gangguan]*
+- **Jenis Gangguan Mekanik:** Gesekan mekanik konstan pada tapak roda *encoder* yang diberikan mulai $t = 2.80\text{ s}$, ditahan selama $\approx 3.64\text{ s}$, lalu dilepas kembali pada $t = 6.44\text{ s}$.
+- **Waktu Pemulihan (*Recovery Time*):**
+  - Saat **beban diberikan** ($t = 2.80\text{ s}$): **`0.58 detik`** (kembali masuk pita $\pm 2\%$ pada $t = 3.38\text{ s}$). Pengendali secara otomatis menaikkan tegangan aktuator dari $2.30\text{ V}$ (`PWM 98`) menjadi rata-rata $3.48\text{ V}$ (`PWM 148`, puncak $3.77\text{ V}$ / `PWM 160`) sehingga kecepatan tetap terjaga pada $120.11\text{ RPM}$ ($\sigma = 2.47\text{ RPM}$) selama beban masih ditahan.
+  - Saat **beban dilepas** ($t = 6.44\text{ s}$): **`0.60 detik`** (kembali masuk pita $\pm 2\%$ pada $t = 7.04\text{ s}$) seiring penurunan otomatis tegangan kembali ke $\approx 2.25\text{ V}$.
+- **Penyimpangan Maksimum Sinyal:** **`11.10%`** saat beban diberikan (turun ke $106.68\text{ RPM}$ pada $t = 3.02\text{ s}$) dan **`11.27%`** saat beban dilepas (naik sesaat ke $133.52\text{ RPM}$ pada $t = 6.66\text{ s}$).
 
-**Gambar 3.7** Grafik respons sistem terhadap gangguan mekanik.
+![Grafik respons uji ketahanan gangguan mekanik 120 RPM](tahap2/plots/gambar_3_7_gangguan.png)
+
+**Gambar 3.7** Grafik respons sistem terhadap gangguan beban gesekan berkelanjutan dan pelepasannya pada *setpoint* $120\text{ RPM}$.
+
+#### 3.5.2 Validasi Lapangan di Lantai ($90\text{ RPM}$ via BLE)
+
+Untuk memvalidasi performa kendali saat memikul beban penuh *chassis* 4WD beserta kedua paket baterai 2S 18650 di permukaan lantai, dilakukan pengujian nirkabel (`loaded_90_gangguan.csv`, 100 sampel @ $12.5\text{ Hz}$ tepat tanpa paket hilang) menggunakan *setpoint* ter-*derate* sebesar **$90\text{ RPM}$** agar aktuator L293D tidak mengalami saturasi penuh seperti pada pengujian lantai $120\text{ RPM}$ sebelumnya (`loaded_floor.csv`: saturasi $86.4\%$ pada `PWM ≥ 254`).
+
+- Selama $t \ge 1.5\text{ s}$, sistem mempertahankan kecepatan rata-rata **`90.17 RPM`** (jelajah stabil $89.87\text{ RPM}$ pada `PWM ≈ 100`) dengan puncak `PWM 174` dan **saturasi `0.0%`**.
+- Pada gangguan kontak awal ($t = 2.42\text{ s}$), kecepatan sempat turun ke $64.16\text{ RPM}$ ($-28.71\%$ pada $t = 2.50\text{ s}$), kemudian pengendali menaikkan sinyal kendali ke `PWM 140` ($\approx 3.30\text{ V}$) dan memulihkan kecepatan kembali ke pita $90\text{ RPM}$ pada $t = 3.38\text{ s}$ ($\Delta t = 0.96\text{ s}$).
+
+![Validasi lapangan di lantai 90 RPM via BLE](tahap2/plots/validasi_lantai_90.png)
+
+**Gambar 3.8** Grafik validasi gerak di lantai (*loaded*) pada *setpoint* $90\text{ RPM}$ via BLE (`HC-05`, `BT 1 80`).
 
 ---
 
@@ -357,23 +405,32 @@ Tabel berikut menyajikan hasil terukur langsung dari eksekusi skrip simulasi MAT
 
 ### 4.1 Validasi Spesifikasi (Target vs Hasil Nyata)
 
-:::info
-**Petunjuk Pengisian:** Bandingkan spesifikasi target awal dari Subbab 1.3 dengan hasil rata-rata pengujian *hardware* dari Subbab 3.4.
-:::
+Perbandingan spesifikasi desain awal (Subbab 1.3) terhadap hasil rata-rata uji konsistensi $N = 5$ pada perangkat keras (Subbab 3.4) disajikan pada tabel berikut:
 
 | Parameter Kinerja | Target Awal (Subbab 1.3) | Hasil Rata-rata ($\mu$) | Status Ketercapaian |
 |---|---|---|---|
-| *Settling Time* ($T_s$) | $\le 1.0\text{ s}$ | [Hasil] s | [Tercapai / Tidak] |
-| *Maximum Overshoot* ($M_p$) | $\le 10\%$ | [Hasil] % | [Tercapai / Tidak] |
-| *Steady-State Error* ($e_{ss}$) | $\le 2\%$ | [Hasil] % | [Tercapai / Tidak] |
+| *Settling Time* ($T_s$) | $\le 1.0\text{ s}$ | 0.784 s ($\sigma = 0.391\text{ s}$) | **Tercapai** |
+| *Maximum Overshoot* ($M_p$) | $\le 10\%$ | 8.87% ($\sigma = 2.97\%$) | **Tercapai** |
+| *Steady-State Error* ($e_{ss}$) | $\le 2\%$ | 0.13% ($\sigma = 0.10\%$) | **Tercapai** |
+
+Seluruh parameter kinerja kuantitatif yang ditetapkan pada awal perancangan **berhasil dicapai** pada pengujian perangkat keras nyata dengan akurasi tunak sangat tinggi ($e_{ss} = 0.13\%$, lebih dari $15\times$ di bawah batas toleransi $2\%$).
 
 ### 4.2 Analisis Kritis Mendalam
 
-:::info
-**Petunjuk Pengisian:** Berikan analisis mendalam mengenai korelasi $K_p$, $K_i$, $K_d$, kompromi desain (*trade-off*), dan faktor non-idealitas *hardware*.
-:::
+1. **Korelasi Fisik $K_p$, $K_i$, $K_d$ serta Perbandingan *Hardware* vs Simulasi MATLAB Bab 2:**
+   - **Pengaruh $K_p$ (Variasi 1):** Pada pengujian perangkat keras, kendali proporsional murni ($K_p = 0.05$) langsung mendorong aktuator ke saturasi $6.0\text{ V}$ di awal ($T_r = 0.040\text{ s}$), tetapi kemudian turun dan tertahan di $y_{ss} = 87.45\text{ RPM}$ dengan galat permanen $e_{ss} = 27.12\%$. Hal ini membuktikan secara eksperimental prediksi Bab 2 bahwa kendali P murni tidak pernah dapat menghapus *steady-state error* pada *plant* kecepatan tipe-0.
+   - **Pengaruh $K_i$ (Variasi 2):** Dominasi $K_i = 1.50$ dengan $K_p$ rendah ($0.01$) menekan kesalahan rata-rata menjadi $1.71\%$, namun memicu osilasi kontinu (*limit cycle*) beramplitudo besar ($72\text{–}165\text{ RPM}$, $M_p = 36.88\%$) akibat pergeseran fase integrator yang bergabung dengan *dead-time* mekanik $L = 0.150\text{ s}$, sehingga sinyal PWM berayun penuh $0\text{–}255$ (*bang-bang*).
+   - **Pergeseran *Gain* Optimal dari Simulasi ke *Hardware*:** Pada simulasi MATLAB Bab 2 ($G(s) = \frac{33.33}{0.15\,s + 1}$ tanpa *dead-time*), kombinasi optimal adalah $K_p = 0.08,\ K_i = 0.65,\ K_d = 0.001$. Ketika diterapkan langsung ke perangkat keras yang memiliki *gain* lokal jauh lebih tinggi ($K_{\text{eff}} = 52.04\text{ RPM/V}$ akibat karakteristik non-linear pasca-*deadzone* dan suplai daya ganda yang stabil) serta waktu tunda $L = 0.150\text{ s}$, *gain* simulasi tersebut menghasilkan *loop gain* berlebih ($M_p = 13.20\%$ dengan riak $\pm 5\text{–}7\text{ RPM}$). Menurunkan $K_p$ dan $K_i$ secara proporsional ke **$K_p = 0.035,\ K_i = 0.28,\ K_d = 0.001$** sukses mengembalikan margin redaman sehingga $M_p$ turun ke $7.50\%$ dan $T_s$ tercapai dalam $0.660\text{ s}$ pada `var3_optimal.csv`.
 
-[Tuliskan analisis kritis kelompok Anda di sini, yang mencakup 3 aspek utama: 1) pengaruh fisik perubahan *gain* PID, 2) kompromi *trade-off* desain, dan 3) faktor non-ideal *hardware* seperti *backlash gear*, *noise* sensor, atau saturasi *driver*.]
+2. **Kompromi (*Trade-Off*) Desain:**
+   - **Kecepatan vs Saturasi Aktuator L293D pada Beban Lantai:** Pada *setpoint* $120\text{ RPM}$ di atas lantai (`loaded_floor.csv`), berat *chassis* 4WD dan gesekan gulir ban mendorong *driver* L293D bekerja pada `PWM ≥ 254` selama **$86.4\%$** durasi tunak dan hanya mencapai rata-rata $117.89\text{ RPM}$. Dalam kondisi tersaturasi tersebut, pengendali tidak lagi memiliki ruang tegangan (*headroom*) untuk meredam gangguan. Dengan melakukan *derating* titik kerja jelajah lantai menjadi **$90\text{ RPM}$** (`loaded_90_gangguan.csv`), PWM rata-rata turun ke `~100` (**saturasi `0.0%`**), menyisakan ruang kendali hingga `PWM 255` untuk mengompensasi beban maupun gangguan lapangan (terbukti lonjakan hingga `PWM 174` tetap berada jauh di bawah batas saturasi).
+   - **Sensitivitas $K_d$ terhadap *Noise* Sensor:** Mempertahankan $K_d = 0.001$ yang sangat kecil menjaga aksi redaman ringan di sekitar *setpoint* tanpa memperkuat fluktuasi selang pulsa dari cakram *encoder* 20-slot menjadi getaran PWM yang memanaskan IC L293D.
+   - **Resolusi Telemetri (USB $50\text{ Hz}$ vs BLE $12.5\text{ Hz}$):** Perekaman *testbench* via USB Serial ($115200\text{ baud}$, *full-duplex*) memberikan resolusi penuh $20\text{ ms}$ untuk akurasi parameter transien ($T_d, T_r, T_p, T_s$), sementara pengujian lantai nirkabel via BLE `HC-05` (`SoftwareSerial` *half-duplex*, $9600\text{ baud}$) menggunakan interval `BT 1 80` ($80\text{ ms}$ / $12.5\text{ Hz}$) sebagai titik temu stabil yang menghasilkan nol paket hilang (*jitter* $0\text{ ms}$).
+
+3. **Faktor Non-Idealitas *Hardware*:**
+   - ***Deadzone* Mekanik dan Rugi Tegangan L293D:** Data `linearitas.csv` memperlihatkan zona mati penuh hingga $25\%$ PWM ($\le 1.51\text{ V}$) akibat gesekan statis *gearbox* TT, diperparah oleh rugi jatuh tegangan transistor Darlington IC L293D sebesar $\approx 1.4\text{ V}$ yang memangkas tegangan maksimum baterai 2S ($7.4\text{ V}$ nominal) menjadi efektif $\approx 6.0\text{ V}$.
+   - **Dampak Arsitektur Catu Daya (*Shared Single-Rail* vs *Separated Dual-Rail*) dan Bukti Kegagalan *Open-Loop*:** Pada konfigurasi awal **rel daya tunggal bersama (*shared single-rail*)**, arus lonjakan keempat motor memicu *voltage sag* dan *brown-out reset* pada ATmega328P serta menurunkan kinerja *open-loop* secara drastis (`PWM 153` hanya mencapai $\approx 55\text{ RPM}$, dan `PWM 255` hanya $\approx 103\text{–}126\text{ RPM}$). Setelah beralih ke **rel daya ganda terpisah (*dual-rail*: 2× 2S 18650 terisolasi dengan *jumper* `PWR` dilepas)** — di samping perbedaan impedansi paket baterai/*holder* — kecepatan *open-loop* melonjak menjadi $\approx 153\text{ RPM}$ pada `PWM 153` dan $193.87\text{ RPM}$ pada `PWM 255`. Perubahan hampir $2.8\times$ pada *duty cycle* PWM yang identik ini menjadi bukti empiris kuat mengapa sistem *open-loop* tidak layak diandalkan di dunia nyata dan menuntut umpan balik PID.
+   - ***Backlash Gearbox* dan Kuantisasi *Encoder* 20-Slot:** Sebaran *overshoot* antar-pengulangan pada `rep1.csv` s.d. `rep5.csv` ($M_p = 4.61\text{–}12.66\%$, $\sigma = 2.97\%$) serta perbedaan kecil waktu pulsa pertama ($100\text{ ms}$ vs $120\text{ ms}$) disebabkan oleh sudut berhenti acak cakram *encoder* 20-slot (jarak $18^\circ$ per celah) dan kelonggaran roda gigi plastik (*backlash*). Eksentrisitas fisik cakram juga menghasilkan riak periodik kecil ($\sigma = 1.13\text{–}1.42\text{ RPM}$ di sekitar $120\text{ RPM}$), yang memperjelas mengapa pada `rep3.csv` nilai $T_s$ terukur $1.480\text{ s}$ sementara rata-rata kelima pengulangan tetap memenuhi target ($0.784\text{ s} \le 1.0\text{ s}$).
 
 ---
 
@@ -381,11 +438,21 @@ Tabel berikut menyajikan hasil terukur langsung dari eksekusi skrip simulasi MAT
 
 ### 5.1 Kesimpulan
 
-[Tuliskan kesimpulan yang menjawab tujuan proyek Subbab 1.2 berbasis data angka konkret hasil pengujian...]
+Berdasarkan seluruh rangkaian pemodelan, simulasi, implementasi perangkat keras, serta pengujian eksperimental yang telah dilakukan, diperoleh kesimpulan yang menjawab tujuan proyek pada Subbab 1.2 sebagai berikut:
+
+1. **Pemodelan dan Kalibrasi *Plant*:** Model fungsi transfer pendekatan awal Tahap 1 $G(s) = \frac{33.33}{0.15\,s + 1}$ telah berhasil disimulasikan di MATLAB R2026a dan dikalibrasi ulang menggunakan data *step response open-loop* aktual (`PWM 96`, $u = 2.259\text{ V}$, $y_{ss} = 117.56\text{ RPM}$) menjadi model FOPDT $G_{\text{aktual}}(s) = \frac{52.04}{0.090\,s + 1}\,e^{-0.150\,s}$, dengan *gain* statis penuh terukur $K_{\max} = 32.31\text{ RPM/V}$ (selisih $3.1\%$ terhadap *datasheet*) dan zona aktif linear pada $50\text{–}100\%$ PWM ($R^2 = 0.9700$).
+2. **Korelasi *Gain* dan *Trade-Off* Desain:** Pengujian *hardware* mengonfirmasi teori kendali secara konsisten: kendali P murni ($K_p = 0.05$) meninggalkan $e_{ss} = 27.12\%$, dominasi integral ($K_p = 0.01,\ K_i = 1.50$) memicu *limit cycle* ($M_p = 36.88\%$), dan penyesuaian *gain* ke $K_p = 0.035,\ K_i = 0.28,\ K_d = 0.001$ diperlukan untuk mengompensasi *gain* lokal aktual yang lebih tinggi serta *dead-time* $0.150\text{ s}$ sekaligus menghindari amplifikasi *noise* *encoder*.
+3. **Ketercapaian Spesifikasi Kinerja:** Pada uji konsistensi $N = 5$ repetisi pada *setpoint* $120\text{ RPM}$, pengendali PID digital optimal memenuhi seluruh target Subbab 1.3 dengan rata-rata **$T_s = 0.784\text{ s}$** ($\sigma = 0.391\text{ s}$, target $\le 1.0\text{ s}$), **$M_p = 8.87\%$** ($\sigma = 2.97\%$, target $\le 10\%$), dan **$e_{ss} = 0.13\%$** ($\sigma = 0.10\%$, target $\le 2\%$).
+4. **Ketahanan Gangguan dan Validasi Lapangan:** Sistem mampu menolak gangguan beban gesekan berkelanjutan pada $120\text{ RPM}$ dengan deviasi maksimum $11.10\%$ dan waktu pemulihan **$0.58\text{ s}$** (saat beban dipasang) serta $11.27\%$ / **$0.60\text{ s}$** (saat beban dilepas) melalui penyesuaian otomatis PWM dari `98` ke `148`. Pada validasi lapangan di lantai (*loaded*), *derating* ke *setpoint* $90\text{ RPM}$ menghilangkan saturasi aktuator ($86.4\%$ menjadi **$0.0\%$**) dan mempertahankan kecepatan rata-rata **`90.17 RPM`** secara nirkabel via BLE `HC-05`.
 
 ### 5.2 Saran
 
-[Tuliskan saran perbaikan teknis untuk pengembangan sistem selanjutnya...]
+Untuk pengembangan sistem pada iterasi berikutnya disarankan beberapa perbaikan teknis berikut:
+
+1. **Mengganti *Driver* Motor L293D dengan H-Bridge MOSFET (TB6612FNG / DRV8833):** Mengeliminasi rugi jatuh tegangan Darlington $\approx 1.4\text{ V}$ sehingga efisiensi daya baterai meningkat, disipasi panas berkurang, dan *headroom* tegangan di beban lantai $120\text{ RPM}$ kembali tersedia.
+2. **Meningkatkan Resolusi Sensor *Encoder*:** Menggunakan *encoder* kuadratur atau magnetik (Hall effect) beresolusi tinggi ($\ge 200$ pulsa/putaran) pada kedua sisi roda untuk menurunkan kuantisasi pembacaan, menghilangkan ketidakpastian sudut awal $18^\circ$, dan mendeteksi arah putaran secara akurat.
+3. **Menambahkan Sensor Tegangan Baterai (*Feedforward*):** Membaca tegangan rel motor melalui pembagi tegangan pada pin ADC Arduino Uno untuk menormalisasi sinyal kendali terhadap penurunan *state-of-charge* baterai secara *real-time*.
+4. **Kendali PID Independen Kiri–Kanan:** Memasang minimal dua *encoder* terpisah agar perbedaan karakteristik mekanik antar-*gearbox* TT dapat dikoreksi oleh masing-masing pengendali PID roda sehingga lintasan robot 4WD tetap lurus tanpa *yaw drift*.
 
 ---
 
@@ -400,15 +467,16 @@ Tabel berikut menyajikan hasil terukur langsung dari eksekusi skrip simulasi MAT
 
 ## LAMPIRAN
 
-**1. Repositori Kode Program** *(PID digital)*: [Tautan GitHub]
+**1. Repositori Kode Program** *(PID digital)*: [https://github.com/zakinadhif/the-skm](https://github.com/zakinadhif/the-skm)
 
-**2. Tautan Video Demonstrasi Alat:** [Tautan YouTube / Drive Video Pengujian Luring]
+**2. Tautan Video Demonstrasi Alat:** [Tautan YouTube / Google Drive Video Pengujian Luring]
 
 **3. Log Penggunaan Kecerdasan Buatan (Level 3 AI [*Editing*])**
 
 | Tanggal | *Tool* AI | *Prompt* / Instruksi Penggunaan | Bagian Disunting | Verifikasi |
 |---|---|---|---|---|
 | 17/12/2026 | Gemini | Bisa kamu bantu aku menyelesaikan tubes ini? | Ideasi | Sejalan dengan studi kasus yang diambil |
-| [Tgl] | [**Contoh:** Claude / DeepSeek] | [**Contoh:** *Check grammar and flow for section 4.2...*] | [**Contoh:** Subbab 4.2 Analisis Kritis] | [**Contoh:** Sesuai fakta] |
+| 30/12/2026 | Antigravity (Gemini) | Perbaiki *parsing* perintah BLE/USB Serial dan hitung metrik transien/*repeatability*/*disturbance* dari CSV hasil uji alat | Skrip `analisis_hardware_tahap2.py` & diagram `gambar_3_1` | Seluruh angka berasal dari CSV rekaman *hardware* asli; diverifikasi dengan `--self-test` |
+| 30/12/2026 | Antigravity (Gemini) | Susun dan rapikan bahasa serta struktur Bab 3, Bab 4, dan Bab 5 berdasarkan data pengukuran nyata Tahap 2 | Bab 3, Bab 4, Bab 5 & Lampiran | Sesuai fakta dan konsisten dengan CSV/grafik hasil pengujian |
 
-> **Catatan:** Lampirkan juga tangkapan layar hasil eksekusi *prompt* AI di setiap baris pada tabel.
+> **Catatan:** Lampirkan tangkapan layar hasil eksekusi *prompt* AI di setiap baris pada tabel serta dokumentasi foto alat (`gambar_3_2`) sebelum pengumpulan PDF akhir.
